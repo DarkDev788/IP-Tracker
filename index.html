@@ -1,0 +1,196 @@
+<!DOCTYPE html><html lang="id" class="h-full">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>IP Tracker</title>
+  <meta name="description" content="IP Tracker sederhana — tampilkan IP publik dan lacak lokasi perkiraan dari IP atau domain. By RYR." />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg: #0f172a; --card:#0b1220; --muted:#94a3b8; --accent:#7c3aed; --glass: rgba(255,255,255,0.04);
+      --glass-2: rgba(255,255,255,0.03);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Inter,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial; background: linear-gradient(180deg,#071029 0%, #081124 55%);color:#e6eef8}
+    .wrap{max-width:1100px;margin:28px auto;padding:24px}
+    header{display:flex;align-items:center;justify-content:space-between;gap:16px}
+    .brand{display:flex;align-items:center;gap:14px}
+    .logo{width:56px;height:56px;border-radius:12px;background:linear-gradient(135deg,var(--accent),#5b21b6);display:grid;place-items:center;font-weight:800;color:white;box-shadow:0 6px 18px rgba(0,0,0,0.6)}
+    h1{margin:0;font-size:20px;letter-spacing:-0.4px}
+    p.lead{margin:0;color:var(--muted);font-size:13px}.controls{display:flex;gap:10px;align-items:center}
+.btn{background:var(--glass);border:1px solid rgba(255,255,255,0.04);padding:10px 14px;border-radius:10px;color:inherit;cursor:pointer}
+.btn.primary{background:linear-gradient(90deg,var(--accent),#4c1d95);box-shadow:0 8px 30px rgba(124,58,237,0.14);font-weight:600}
+.btn.ghost{background:transparent;border:1px dashed rgba(255,255,255,0.03);}
+
+body.light {
+  background: linear-gradient(180deg,#f8fafc 0%, #e2e8f0 55%);
+  color: #0f172a;
+}
+body.light .card {
+  background: #fff;
+  color: #0f172a;
+}
+body.light input, body.light button {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.grid{display:grid;grid-template-columns:1fr 2fr;gap:20px;margin-top:20px}
+.card{background:linear-gradient(180deg,var(--card),#061027);padding:18px;border-radius:14px;border:1px solid var(--glass-2);box-shadow: 0 6px 20px rgba(2,6,23,0.6)}
+label{font-size:13px;color:var(--muted);display:block;margin-bottom:8px}
+input[type=text]{width:100%;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+
+.info-table{width:100%;border-collapse:collapse;margin-top:12px}
+.info-table td{padding:10px;border-bottom:1px solid rgba(255,255,255,0.02)}
+.info-k{color:var(--muted);width:34%}
+.info-v{font-weight:600}
+
+/* Map placeholder styling (Leaflet will override) */
+#map{height:360px;border-radius:10px;overflow:hidden;background:linear-gradient(180deg,#022 0%,#013 100%);display:grid;place-items:center;color:var(--muted)}
+
+footer{margin-top:18px;text-align:center;color:var(--muted);font-size:13px}
+
+@media (max-width:900px){.grid{grid-template-columns:1fr;}}
+
+  </style>
+  <!-- Leaflet (map rendering) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="></script>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo">RYR</div>
+        <div>
+          <h1>Melacak Lokasi Dengan IP</h1>
+          <p class="lead">Credits By RYR</p>
+        </div>
+      </div>
+      <div class="controls">
+      </div>
+    </header><main class="grid">
+  <section class="card">
+    <label>IP Publik Kamu</label>
+    <div style="display:flex;gap:10px;align-items:center">
+      <input id="myIp" type="text" readonly placeholder="memuat..." />
+      <button id="btnCopy" class="btn">Salin</button>
+    </div>
+    <div style="margin-top:12px;display:flex;gap:8px">
+      <button id="btnLocateMe" class="btn primary">Lacak Lokasi IP-ku</button>
+      <button id="btnReset" class="btn">Reset</button>
+    </div>
+
+    <hr style="margin:14px 0;border:0;border-top:1px solid rgba(255,255,255,0.02)">
+
+    <label>Masukkan IP atau Domain</label>
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+      <input id="qInput" type="text" placeholder="Contoh: 8.8.8.8 atau example.com" />
+      <button id="btnTrack" class="btn primary">Lacak</button>
+    </div>
+
+    <div class="card" style="margin-top:8px;background:transparent;padding:10px;border:1px dashed rgba(255,255,255,0.02)">
+      <table class="info-table">
+        <tr><td class="info-k">Query</td><td id="iQuery" class="info-v">-</td></tr>
+        <tr><td class="info-k">IP</td><td id="iIP" class="info-v">-</td></tr>
+        <tr><td class="info-k">ASN / ISP</td><td id="iASN" class="info-v">-</td></tr>
+        <tr><td class="info-k">Negara</td><td id="iCountry" class="info-v">-</td></tr>
+        <tr><td class="info-k">Wilayah</td><td id="iRegion" class="info-v">-</td></tr>
+        <tr><td class="info-k">Kota</td><td id="iCity" class="info-v">-</td></tr>
+        <tr><td class="info-k">Koordinat</td><td id="iLatLon" class="info-v">-</td></tr>
+        <tr><td class="info-k">Zona Waktu</td><td id="iTZ" class="info-v">-</td></tr>
+        <tr><td class="info-k">Organisasi</td><td id="iOrg" class="info-v">-</td></tr>
+      </table>
+    </div>
+
+  </section>
+
+  <aside class="card">
+    <div id="map">Peta akan tampil di sini jika lokasi tersedia</div>
+    <p style="margin-top:10px;color:var(--muted);font-size:13px">Catatan: Hasilnya Tidak  <strong>100% Benar</strong</p>
+  </aside>
+</main>
+
+<footer>
+  <div>© 2025 - By RYR</div>
+</footer>
+
+  </div>  <script>
+
+
+    // Map init
+    const map = L.map('map', { zoomControl:true, attributionControl:false }).setView([0,0],2);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);
+    let marker;
+
+    const el = id => document.getElementById(id);
+    const setInfo = (k,v)=> el(k).textContent = v || '-';
+
+    async function fetchJSON(url){
+      const res = await fetch(url, {headers:{'User-Agent':'RYR-IP-Tracker'}});
+      if(!res.ok) throw new Error('HTTP '+res.status);
+      return res.json();
+    }
+
+    async function getPublicIP(){
+      const providers = ['https://api.ipify.org?format=json','https://api.myip.com','https://ifconfig.me/all.json'];
+      for(const u of providers){
+        try{ const j = await fetchJSON(u); if(j.ip) return j.ip; if(j.ip_addr) return j.ip_addr; if(j.query) return j.query; }catch(e){}
+      }
+      return null;
+    }
+
+    async function geoLookup(q){
+      try{
+        const j = await fetchJSON('https://ipwho.is/'+encodeURIComponent(q));
+        if(j && j.success!==false) return {
+          query:q, ip:j.ip, asn: j.connection?.asn?('AS'+j.connection.asn):'-', isp:j.connection?.isp||'-', org:j.connection?.org||j.connection?.isp||'-', country:j.country, region:j.region, city:j.city, lat:j.latitude, lon:j.longitude, tz:j.timezone?.id||'-'
+        };
+      }catch(e){}
+      try{
+        const j = await fetchJSON('https://ipapi.co/'+encodeURIComponent(q)+'/json/');
+        if(j && !j.error) return { query:q, ip:j.ip, asn:j.asn||'-', isp:j.org||'-', org:j.org||'-', country:j.country_name, region:j.region, city:j.city, lat:j.latitude, lon:j.longitude, tz:j.timezone||'-' };
+      }catch(e){}
+      throw new Error('Lookup gagal (rate limit atau query invalid)');
+    }
+
+    async function showResult(q){
+      setInfo('iQuery', q);
+      try{
+        const info = await geoLookup(q);
+        setInfo('iIP', info.ip);
+        setInfo('iASN', (info.asn||'-') + ' / ' + (info.isp||'-'));
+        setInfo('iCountry', info.country);
+        setInfo('iRegion', info.region);
+        setInfo('iCity', info.city);
+        setInfo('iLatLon', (info.lat && info.lon)? (info.lat+", "+info.lon) : '-');
+        setInfo('iTZ', info.tz || info.timezone || '-');
+        setInfo('iOrg', info.org || info.isp || '-');
+
+        if(info.lat && info.lon){
+          if(marker) marker.remove();
+          marker = L.marker([info.lat, info.lon]).addTo(map);
+          map.setView([info.lat, info.lon], 9);
+        }
+      }catch(e){
+        alert('Gagal: '+e.message);
+      }
+    }
+
+    // wire buttons
+    (async ()=>{
+      const myIpIn = el('myIp');
+      const ip = await getPublicIP();
+      myIpIn.value = ip || '';
+    })();
+
+    el('btnTrack').addEventListener('click', ()=>{
+      const q = el('qInput').value.trim(); if(!q){alert('Masukkan IP atau domain.');return;} showResult(q);
+    });
+    el('btnLocateMe').addEventListener('click', ()=>{ const ip = el('myIp').value.trim(); if(!ip){alert('IP belum tersedia');return;} showResult(ip); });
+    el('btnCopy').addEventListener('click', ()=>{ navigator.clipboard.writeText(el('myIp').value||'').then(()=>alert('Disalin')) });
+    el('btnReset').addEventListener('click', ()=>{ el('qInput').value=''; ['iQuery','iIP','iASN','iCountry','iRegion','iCity','iLatLon','iTZ','iOrg'].forEach(id=>setInfo(id,'-')); map.setView([0,0],2); if(marker) marker.remove(); });
+    el('btnShare').addEventListener('click', ()=>{ try{navigator.share?.({title:'IP Tracker by RYR',text:'Cek IP & lokasi (perkiraan)',url:location.href}) }catch{} });
+  </script></body>
+      </html>
